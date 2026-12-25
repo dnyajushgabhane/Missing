@@ -217,6 +217,9 @@
 
     // Particles & Hover
     embers: [],
+    shootingStars: [],
+    nextShootingStarAt: 0,
+    portraitAuraAlpha: 0,
     flowerParticles: [],
     hoverParticles: [],
     flowerBurstEmitted: false,
@@ -331,6 +334,27 @@
 
   function renderAmbient(time) {
     ambientCtx.clearRect(0, 0, state.vw, state.vh);
+
+    // Gentle rose-plum aura behind the text portrait once Scene 2 begins
+    const targetAura =
+      (state.phase === "portrait" || state.phase === "complete") && state.photoReady ? 1 : 0;
+    state.portraitAuraAlpha += (targetAura - state.portraitAuraAlpha) * 0.035;
+    if (state.portraitAuraAlpha > 0.01 && state.portraitRect.w > 0) {
+      const pr = state.portraitRect;
+      const acx = pr.x + pr.w * 0.48;
+      const acy = pr.y + pr.h * 0.4;
+      const auraR = Math.max(pr.w, pr.h) * 0.62;
+      const breathe = 0.92 + 0.08 * Math.sin(time * 0.0011);
+      const grad = ambientCtx.createRadialGradient(acx, acy, 0, acx, acy, auraR * breathe);
+      grad.addColorStop(0, `rgba(231, 143, 179, ${(0.075 * state.portraitAuraAlpha).toFixed(4)})`);
+      grad.addColorStop(0.42, `rgba(232, 180, 184, ${(0.032 * state.portraitAuraAlpha).toFixed(4)})`);
+      grad.addColorStop(1, "rgba(5, 5, 8, 0)");
+      ambientCtx.fillStyle = grad;
+      ambientCtx.beginPath();
+      ambientCtx.arc(acx, acy, auraR * breathe, 0, Math.PI * 2);
+      ambientCtx.fill();
+    }
+
     for (let i = 0; i < state.embers.length; i++) {
       const e = state.embers[i];
       e.phase += e.speed;
@@ -355,6 +379,46 @@
         ambientCtx.fillStyle = `rgba(${e.tone}, ${(a * 0.16).toFixed(3)})`;
         ambientCtx.fill();
       }
+    }
+
+    // Occasional distant shooting star across the obsidian sky
+    if (time >= state.nextShootingStarAt && state.shootingStars.length < 2) {
+      state.nextShootingStarAt = time + 4800 + Math.random() * 5200;
+      const fromLeft = Math.random() < 0.55;
+      state.shootingStars.push({
+        x: fromLeft ? state.vw * (0.08 + Math.random() * 0.4) : state.vw * (0.52 + Math.random() * 0.4),
+        y: state.vh * (0.04 + Math.random() * 0.22),
+        vx: (fromLeft ? 1 : -1) * (4.2 + Math.random() * 2.4),
+        vy: 1.5 + Math.random() * 1.1,
+        len: 44 + Math.random() * 36,
+        life: 1,
+        decay: 0.022 + Math.random() * 0.01,
+      });
+    }
+
+    for (let i = state.shootingStars.length - 1; i >= 0; i--) {
+      const s = state.shootingStars[i];
+      s.x += s.vx;
+      s.y += s.vy;
+      s.life -= s.decay;
+      if (s.life <= 0) {
+        state.shootingStars.splice(i, 1);
+        continue;
+      }
+
+      const norm = Math.hypot(s.vx, s.vy) || 1;
+      const tx = s.x - (s.vx / norm) * s.len;
+      const ty = s.y - (s.vy / norm) * s.len;
+      const sg = ambientCtx.createLinearGradient(tx, ty, s.x, s.y);
+      sg.addColorStop(0, "rgba(232, 180, 184, 0)");
+      sg.addColorStop(1, `rgba(255, 245, 242, ${(s.life * 0.55).toFixed(3)})`);
+
+      ambientCtx.beginPath();
+      ambientCtx.moveTo(tx, ty);
+      ambientCtx.lineTo(s.x, s.y);
+      ambientCtx.strokeStyle = sg;
+      ambientCtx.lineWidth = 1.25;
+      ambientCtx.stroke();
     }
   }
 
@@ -595,6 +659,29 @@
       ctx.beginPath();
       ctx.arc(0, 0, baseR * 0.14, 0, Math.PI * 2);
       ctx.fill();
+
+      // Orbiting starlight dust specks around center core
+      for (let i = 0; i < 10; i++) {
+        const oa = now * 0.00055 + (i / 10) * Math.PI * 2;
+        const or = baseR * (0.24 + 0.04 * Math.sin(now * 0.002 + i));
+        ctx.beginPath();
+        ctx.arc(Math.cos(oa) * or, Math.sin(oa) * or, 1.1, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 245, 242, ${(0.52 * coreP).toFixed(3)})`;
+        ctx.fill();
+      }
+    }
+
+    // 5. Luminous Rippling Ring at Full Bloom
+    const ringP = clamp((bloomProgress - 0.58) / 0.42, 0, 1);
+    if (ringP > 0 && ringP < 1) {
+      const ringEased = easeOutCubic(ringP);
+      const ringR = baseR * (0.38 + ringEased * 0.92);
+      const ringAlpha = (1 - ringP) * 0.28;
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(244, 208, 207, ${ringAlpha.toFixed(3)})`;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
     }
 
     ctx.restore();
@@ -817,12 +904,12 @@
         const nx = (c + 0.5) / cols;
         const edgeX = smoothstep(0, 0.11, nx) * smoothstep(1, 0.89, nx);
 
-        // Soft focal warmth around center portrait + smooth outer vignette
-        const dxV = (nx - 0.48) / 0.48;
-        const dyV = (ny - 0.39) / 0.5;
+        // Soft focal warmth around center portrait + organic edge vignette tapering outer bright walls
+        const dxV = (nx - 0.45) / 0.46;
+        const dyV = (ny - 0.41) / 0.49;
         const radialDist = Math.sqrt(dxV * dxV + dyV * dyV);
         const centerFocus = 1 + (1 - smoothstep(0.15, 0.78, radialDist)) * 0.11;
-        const vignette = 1 - smoothstep(0.64, 1.08, radialDist) * 0.93;
+        const vignette = 1 - smoothstep(0.62, 1.05, radialDist) * 0.94;
 
         // Subtle local contrast enhancement makes eyes, lips, and hair crisp
         const sharpenedLum = clamp(baseLum + (baseLum - avgNeighbor) * 0.6, 0, 1);
@@ -964,6 +1051,21 @@
     }
   }
 
+  function stampSettledCell(cell) {
+    settledCtx.font = cell.font;
+    if (cell.lum > 0.78) {
+      settledCtx.save();
+      settledCtx.shadowColor = "rgba(255, 224, 228, 0.55)";
+      settledCtx.shadowBlur = 5;
+      settledCtx.globalAlpha = 0.32;
+      settledCtx.fillStyle = cell.glowColor;
+      settledCtx.fillText(cell.ch, cell.x, cell.y);
+      settledCtx.restore();
+    }
+    settledCtx.fillStyle = cell.color;
+    settledCtx.fillText(cell.ch, cell.x, cell.y);
+  }
+
   function bakeAllCellsToBuffer() {
     settledCtx.clearRect(0, 0, state.vw + 2, state.vh + 2);
     settledCtx.textBaseline = "top";
@@ -971,9 +1073,7 @@
     for (let i = 0; i < state.cells.length; i++) {
       const cell = state.cells[i];
       cell.settled = true;
-      settledCtx.font = cell.font;
-      settledCtx.fillStyle = cell.color;
-      settledCtx.fillText(cell.ch, cell.x, cell.y);
+      stampSettledCell(cell);
     }
     state.allSettled = true;
   }
@@ -1008,9 +1108,7 @@
 
         if (localT >= 1) {
           cell.settled = true;
-          settledCtx.font = cell.font;
-          settledCtx.fillStyle = cell.color;
-          settledCtx.fillText(cell.ch, cell.x, cell.y);
+          stampSettledCell(cell);
           continue;
         }
 
@@ -1095,12 +1193,16 @@
         const dSq = dx * dx + dy * dy;
         if (dSq > rSq) continue;
 
-        const falloff = 1 - Math.sqrt(dSq) / radius;
-        const glowAlpha = falloff * falloff * (0.28 + cell.lum * 0.62);
+        const dist = Math.sqrt(dSq);
+        const falloff = 1 - dist / radius;
+        const glowAlpha = falloff * falloff * (0.3 + cell.lum * 0.64);
+        const ripple = falloff * falloff * 1.6;
+        const rx = cell.x + (dist > 0 ? (dx / dist) * ripple : 0);
+        const ry = cell.y + (dist > 0 ? (dy / dist) * ripple : 0);
         ctx.globalAlpha = glowAlpha;
         ctx.font = cell.font;
         ctx.fillStyle = "rgba(255, 232, 236, 0.95)";
-        ctx.fillText(cell.ch, cell.x, cell.y);
+        ctx.fillText(cell.ch, rx, ry);
       }
       ctx.restore();
     }
@@ -1308,10 +1410,22 @@
     el.className = "apology-float";
     el.dataset.lang = item.lang;
     el.tabIndex = 0;
+
+    // Depth-of-field parallax: near vs distant memory layers
+    const depth = Math.random();
+    const depthOpacity = lerp(0.52, 0.84, depth);
+    const depthScale = lerp(0.93, 1.06, depth);
+    const depthBlur = depth < 0.35 ? lerp(0.55, 0.25, depth / 0.35) : 0;
+    const driftDuration = lerp(12.5, 8.8, depth);
+
     el.style.left = `${pos.x}px`;
     el.style.top = `${pos.y}px`;
     el.style.setProperty("--drift-x", `${pos.driftX}px`);
     el.style.setProperty("--drift-y", `${pos.driftY}px`);
+    el.style.setProperty("--depth-opacity", depthOpacity.toFixed(2));
+    el.style.setProperty("--depth-scale", depthScale.toFixed(2));
+    el.style.setProperty("--depth-blur", `${depthBlur.toFixed(2)}px`);
+    el.style.setProperty("--drift-duration", `${driftDuration.toFixed(1)}s`);
 
     const nativeSpan = document.createElement("span");
     nativeSpan.className = "apology-native";
@@ -1366,6 +1480,17 @@
     caret.className = "typed-caret";
     typedMessageEl.appendChild(caret);
 
+    const LUMINOUS_WORDS = new Set([
+      "truly",
+      "sorry",
+      "always",
+      "love",
+      "you",
+      "better,",
+      "work.",
+      "miss",
+      "lot.",
+    ]);
     const words = FINAL_MESSAGE.split(" ");
     let idx = 0;
 
@@ -1377,7 +1502,9 @@
 
       const word = words[idx];
       const span = document.createElement("span");
-      span.className = "typed-word";
+      span.className = LUMINOUS_WORDS.has(word.toLowerCase())
+        ? "typed-word is-luminous"
+        : "typed-word";
       span.textContent = (idx === 0 ? "" : " ") + word;
       typedMessageEl.insertBefore(span, caret);
       idx++;

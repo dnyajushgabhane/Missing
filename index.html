@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>For You — I Miss You</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Optional Ambient Music -->
+  <audio id="bg-audio" src="./song.mp3" loop preload="auto" playsinline webkit-playsinline></audio>
+
+  <!-- Hidden File Input Fallback for Custom/Local Photo Selection -->
+  <input
+    type="file"
+    id="photo-file-input"
+    accept="image/*"
+    hidden
+    aria-label="Choose a portrait photo"
+  />
+
+  <!-- Ambient Dust & Embers Background Canvas -->
+  <canvas id="ambient-canvas" aria-hidden="true"></canvas>
+
+  <!-- Main Interactive Stage Canvas (Scene 1 Flower + Scene 2 Text Portrait + Hover Glow) -->
+  <canvas id="stage-canvas" role="img" aria-label="Luminous dream flower transitioning into a portrait made of I miss u text"></canvas>
+
+  <!-- Scene 3: Multilingual Apology Floating Edge Layer -->
+  <div id="apologies-layer" class="apologies-layer" aria-live="polite">
+    <div id="apology-stage" class="apology-stage"></div>
+    <div id="apology-caption" class="apology-caption" title="Hover or read the rotating translation">
+      <span class="caption-dot" aria-hidden="true"></span>
+      <span id="caption-native" class="caption-native"></span>
+      <span class="caption-sep" aria-hidden="true">·</span>
+      <span id="caption-meta" class="caption-meta"></span>
+    </div>
+  </div>
+
+  <!-- Scene 4: Final Heartfelt Message Card -->
+  <section id="message-shell" class="message-shell is-hidden" aria-label="Heartfelt message">
+    <article id="message-card" class="message-card">
+      <button
+        id="message-collapse-btn"
+        class="message-collapse-btn"
+        type="button"
+        aria-label="Minimize or expand message"
+        title="Toggle message view"
+      >
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+      <div class="message-header">
+        <span class="message-tag">// note.to_you</span>
+        <span class="heart-pulse" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+        </span>
+      </div>
+      <div class="message-body">
+        <p id="typed-message" class="typed-message"></p>
+      </div>
+    </article>
+  </section>
+
+  <!-- Intro / Opening Screen -->
+  <main id="intro-overlay" class="intro-overlay">
+    <div class="intro-inner">
+      <div class="intro-emblem" aria-hidden="true">
+        <div class="emblem-halo"></div>
+        <svg class="emblem-svg" viewBox="0 0 100 100" width="84" height="84">
+          <defs>
+            <radialGradient id="petalGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fff5f2" stop-opacity="0.95" />
+              <stop offset="55%" stop-color="#e8b4b8" stop-opacity="0.85" />
+              <stop offset="100%" stop-color="#e78fb3" stop-opacity="0.15" />
+            </radialGradient>
+          </defs>
+          <g transform="translate(50,50)" fill="none" stroke="url(#petalGlow)" stroke-width="1.2">
+            <path d="M0,-32 C10,-18 10,-6 0,0 C-10,-6 -10,-18 0,-32 Z" />
+            <path d="M0,-32 C10,-18 10,-6 0,0 C-10,-6 -10,-18 0,-32 Z" transform="rotate(60)" />
+            <path d="M0,-32 C10,-18 10,-6 0,0 C-10,-6 -10,-18 0,-32 Z" transform="rotate(120)" />
+            <path d="M0,-32 C10,-18 10,-6 0,0 C-10,-6 -10,-18 0,-32 Z" transform="rotate(180)" />
+            <path d="M0,-32 C10,-18 10,-6 0,0 C-10,-6 -10,-18 0,-32 Z" transform="rotate(240)" />
+            <path d="M0,-32 C10,-18 10,-6 0,0 C-10,-6 -10,-18 0,-32 Z" transform="rotate(300)" />
+            <circle cx="0" cy="0" r="3.2" fill="#fff5f2" stroke="none" />
+          </g>
+        </svg>
+      </div>
+      <p class="intro-kicker">// compiled with everything I couldn't say</p>
+      <h1 class="intro-title">Whenever you're ready</h1>
+      <button id="open-btn" class="open-btn" type="button">
+        <span class="open-btn-glow" aria-hidden="true"></span>
+        <span class="open-btn-label">Open</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Discreet Corner Utility Controls -->
+  <div class="utility-corner" aria-label="Experience controls">
+    <button
+      id="photo-picker-btn"
+      class="icon-btn"
+      type="button"
+      title="Load or replace portrait photo (or drag & drop)"
+      aria-label="Choose portrait photo"
+    >
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+        <polyline points="21 15 16 10 5 21"></polyline>
+      </svg>
+    </button>
+
+    <button
+      id="audio-toggle-btn"
+      class="icon-btn"
+      type="button"
+      title="Toggle background music (song.mp3)"
+      aria-label="Toggle audio"
+      aria-pressed="false"
+    >
+      <svg class="icon-sound-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+      <svg class="icon-sound-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="23" y1="9" x2="17" y2="15"></line>
+        <line x1="17" y1="9" x2="23" y2="15"></line>
+      </svg>
+    </button>
+
+    <button
+      id="settings-toggle-btn"
+      class="icon-btn"
+      type="button"
+      title="Fine-tune portrait & controls"
+      aria-label="Toggle settings panel"
+      aria-expanded="false"
+    >
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Collapsible Fine-Tuning Settings Drawer -->
+  <aside id="settings-panel" class="settings-panel is-closed" aria-label="Portrait fine-tuning controls">
+    <div class="settings-header">
+      <span class="settings-title">Portrait Tuning</span>
+      <button id="settings-close-btn" class="settings-close-btn" type="button" aria-label="Close settings">&times;</button>
+    </div>
+
+    <div class="settings-group">
+      <label class="control-row" for="ctrl-font-size">
+        <span class="control-label">Text Size / Density</span>
+        <span id="val-font-size" class="control-val">7.5px</span>
+      </label>
+      <input id="ctrl-font-size" type="range" min="5" max="13" step="0.5" value="7.5" />
+    </div>
+
+    <div class="settings-group">
+      <label class="control-row" for="ctrl-brightness">
+        <span class="control-label">Brightness Boost</span>
+        <span id="val-brightness" class="control-val">+14</span>
+      </label>
+      <input id="ctrl-brightness" type="range" min="-40" max="70" step="2" value="14" />
+    </div>
+
+    <div class="settings-group">
+      <label class="control-row" for="ctrl-contrast">
+        <span class="control-label">Contrast Boost</span>
+        <span id="val-contrast" class="control-val">1.32</span>
+      </label>
+      <input id="ctrl-contrast" type="range" min="0.7" max="2.4" step="0.04" value="1.32" />
+    </div>
+
+    <div class="settings-group">
+      <label class="control-row" for="ctrl-color-mode">
+        <span class="control-label">Color Palette</span>
+      </label>
+      <select id="ctrl-color-mode" class="control-select">
+        <option value="rose-natural" selected>Rose-Gold Kissed Natural</option>
+        <option value="rose-mono">Pure Rose-Gold &amp; Blush</option>
+        <option value="true-color">Natural True Color</option>
+      </select>
+    </div>
+
+    <div class="settings-group">
+      <label class="control-row" for="ctrl-framing">
+        <span class="control-label">Portrait Framing</span>
+      </label>
+      <select id="ctrl-framing" class="control-select">
+        <option value="balanced" selected>Balanced Portrait</option>
+        <option value="face">Close Face Focus</option>
+      </select>
+    </div>
+
+    <div class="settings-group">
+      <label class="control-row" for="ctrl-reveal">
+        <span class="control-label">Reveal Animation</span>
+      </label>
+      <select id="ctrl-reveal" class="control-select">
+        <option value="converge" selected>Stardust Converge</option>
+        <option value="radiate">Radiate from Center</option>
+        <option value="cascade">Code Cascade</option>
+      </select>
+    </div>
+
+    <div class="settings-toggles">
+      <label class="toggle-chip">
+        <input id="ctrl-show-apologies" type="checkbox" checked />
+        <span>Apologies Layer</span>
+      </label>
+      <label class="toggle-chip">
+        <input id="ctrl-show-message" type="checkbox" checked />
+        <span>Final Card</span>
+      </label>
+    </div>
+
+    <div class="settings-actions">
+      <button id="btn-replay-all" class="action-btn primary" type="button">Replay Story</button>
+      <button id="btn-replay-portrait" class="action-btn" type="button">Replay Text</button>
+      <button id="btn-reset-settings" class="action-btn subtle" type="button">Reset</button>
+    </div>
+  </aside>
+
+  <!-- Subtle Photo Fallback / Status Toast -->
+  <div id="photo-toast" class="photo-toast is-hidden" role="status">
+    <span id="photo-toast-text"></span>
+    <button id="photo-toast-pick" class="toast-action" type="button">Select Photo</button>
+    <button id="photo-toast-close" class="toast-close" type="button" aria-label="Dismiss">&times;</button>
+  </div>
+
+  <!-- Full-Screen Drag & Drop Photo Overlay -->
+  <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+    <div class="drop-box">
+      <span class="drop-icon">♡</span>
+      <p class="drop-title">Drop a photo to render in <code>"I miss u"</code></p>
+      <p class="drop-sub">Processed locally in your browser — nothing is uploaded</p>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
